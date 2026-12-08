@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter Cameo</title>
+<meta name="claude:search" content="A random character generator for webtoon readers. Pick the series and chapter you are reading, then roll to pull a character from another webtoon into the final panel, with a story prompt about why they showed up. Looks like the last panel of a comic chapter, with speed lines, a speech bubble and a caption box. Series and character lists are editable and cameos can be saved.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful reader's toy
+   IDEA the final panel of a webtoon chapter, with the "end of chapter" card under it
+   PICTURE a tall comic panel: speed lines, a silhouetted newcomer, speech bubble, caption box
+   COLOUR white gutters, black ink, hot coral accent, per-roll panel sky
+   TYPE Bangers display + Comic Neue lettering + Nunito Sans text
+   LAYOUT laptop: panel left, controls and prompt right; phone: title, panel, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101014);--ink:light-dark(#111114,#f2f0ec);--soft:light-dark(#f3f1ee,#1c1c22);--line:light-dark(#111114,#3a3a44);--mut:light-dark(#5b5a60,#a9a7b0);--acc:#ff4f5e;--acc2:light-dark(#2b2bd6,#8f8fff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font:400 clamp(40px,6vw,56px)/1.05 Bangers,Impact,sans-serif;letter-spacing:.02em;margin:0 0 4px}
+h2{font:400 32px/1.05 Bangers,Impact,sans-serif;letter-spacing:.02em;margin:0 0 12px}
+.sub{margin:0 0 20px;color:var(--mut);max-width:60ch}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.strip{background:var(--soft);padding:14px;border-radius:6px}
+.panel{position:relative;aspect-ratio:4/5;border:4px solid #111114;background:#222;overflow:hidden}
+.panel svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:12px;top:12px;max-width:72%;background:#fffbe6;color:#111;border:3px solid #111;padding:6px 10px;font:700 15px/1.3 "Comic Neue",cursive}
+.bub{position:absolute;right:12px;top:30%;max-width:58%;background:#fff;color:#111;border:3px solid #111;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;padding:16px 18px;font:700 17px/1.25 "Comic Neue",cursive;text-align:center}
+.bub::after{content:"";position:absolute;left:22%;bottom:-18px;border:10px solid transparent;border-top:16px solid #111}
+.name{position:absolute;left:0;right:0;bottom:0;background:#111;color:#fff;padding:8px 12px;font:400 26px/1.05 Bangers,Impact,sans-serif;letter-spacing:.04em}
+.name small{display:block;font:700 13px/1.3 "Nunito Sans",sans-serif;letter-spacing:0;color:#ffb3ba}
+.end{margin-top:14px;text-align:center;font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:.08em;color:var(--mut)}
+.panel.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.94) rotate(-1deg);filter:brightness(1.8)}100%{transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.panel.pop{animation:none}}
+.side{display:grid;gap:16px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+select,input,textarea{width:100%;font:16px "Nunito Sans",sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:10px 12px;min-height:44px}
+textarea{min-height:120px;resize:vertical}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+button{font:800 16px "Nunito Sans",sans-serif;min-height:44px;padding:10px 16px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}
+button:active{transform:translateY(1px)}
+.go{background:var(--acc);border-color:#111;color:#111;font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:.06em;width:100%;padding:14px;box-shadow:4px 4px 0 #111}
+.go:hover{background:#ff6b78}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.prompt{border:3px solid var(--line);border-radius:6px;padding:16px 18px}
+.prompt h3{margin:0 0 6px;font-size:14px;color:var(--acc2)}
+.prompt p{margin:0;font-size:18px;font-weight:700;line-height:1.4}
+.note{font-size:13px;color:var(--mut);margin:0}
+.saved{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;padding:0;margin:0;list-style:none}
+.saved li{border:2px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:6px}
+.saved b{font:400 22px/1.05 Bangers,Impact,sans-serif;letter-spacing:.03em}
+.saved .meta{font-size:13px;color:var(--mut)}
+.saved .btns button{min-height:36px;padding:6px 12px;font-size:14px}
+.empty{color:var(--mut)}
+.lists{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+details{border:2px solid var(--line);border-radius:6px;padding:10px 14px}
+summary{font-weight:800;cursor:pointer;min-height:28px}
+details .btns{margin-top:8px}
+.add{display:grid;gap:10px;margin-top:18px;max-width:640px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:6px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.strip{max-width:480px;margin:0 auto;width:100%}}
+@media(max-width:400px){.bub{font-size:15px;padding:12px 14px}.cap{font-size:13px}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<h1>Chapter Cameo</h1>
+<p class="sub">Finished a chapter? Roll, and a character from another webtoon shows up in the last panel, with a prompt for what happens next.</p>
+<div class="main">
+<div class="strip">
+<div class="panel" id="panel">
+<svg id="scene" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<div class="cap" id="cap"></div>
+<div class="bub" id="bub"></div>
+<div class="name" id="name"></div>
+</div>
+<div class="end" id="end">End of chapter</div>
+</div>
+<div class="side">
+<div class="row">
+<div><label for="reading">I'm reading</label><select id="reading"></select></div>
+<div><label for="chap">Chapter</label><input id="chap" type="number" min="1" inputmode="numeric" value="54"></div>
+</div>
+<div><label for="from">Pull the character from</label><select id="from"></select></div>
+<button class="go" id="roll">Roll a cameo</button>
+<div class="prompt"><h3>Your prompt</h3><p id="prompt"></p></div>
+<div class="btns"><button id="save">Save this cameo</button><button id="copy">Copy prompt</button></div>
+<p class="note">Starter lists hold a few well-known series. Add the ones you read under Character lists.</p>
+</div>
+</div>
+</div>
+</section>
+<section class="band" style="background:var(--soft)">
+<div class="wrap">
+<h2>Saved cameos</h2>
+<ul class="saved" id="saved"></ul>
+</div>
+</section>
+<section class="band">
+<div class="wrap">
+<h2>Character lists</h2>
+<p class="sub">One character per line. Copy names from a series' page on WEBTOON or its fan wiki.</p>
+<div class="lists" id="lists"></div>
+<form class="add" id="addForm">
+<div><label for="newSeries">Add a series</label><input id="newSeries" placeholder="Series title" maxlength="80"></div>
+<div><label for="newChars">Characters</label><textarea id="newChars" placeholder="One name per line"></textarea></div>
+<div class="btns"><button type="submit">Add series</button><button type="button" id="reset">Reset to starter lists</button></div>
+</form>
+</div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const STARTER={
+"Tower of God":["Bam","Khun Aguero Agnes","Rak Wraithraiser","Rachel","Endorsi Jahad"],
+"Lore Olympus":["Persephone","Hades","Hermes","Artemis","Eros","Minthe"],
+"True Beauty":["Jugyeong Lim","Suho Lee","Seojun Han"],
+"unOrdinary":["John","Seraphina","Remi","Arlo"],
+"The God of High School":["Jin Mori","Han Daewi","Yu Mira"],
+"Noblesse":["Cadis Etrama Di Raizel","Frankenstein","M-21"],
+"Sweet Home":["Cha Hyun-su","Pyeon Sang-wook"]
+};
+const ENTRANCES=["steps out of a crack in the sky","is already sitting in the hero's chair","crashes through the window","walks out of the shadows","appears in a flash of light","is waiting on the rooftop","shows up holding a mysterious package","falls out of a portal, very confused","knocks politely on the door","is standing behind everyone, smiling"];
+const LINES=["Were you expecting someone else?","I think I'm in the wrong story.","Sorry I'm late. I got lost between worlds.","So this is where you've been hiding.","Nobody move. I need to ask you something.","Don't look so surprised.","I've read about you.","We need to talk. Now.","You have something that belongs to me.","Hello? Where am I?"];
+const WHY=["is hunting for someone in this world","needs the hero's help to get home","was sent to deliver a warning","thinks the hero is their long-lost rival","is running from something even worse","came to steal a single item","has the answer to this chapter's mystery","wants to join the team, whether they like it or not"];
+const ASKS=["What do they say first, and who believes them?","Who reacts badly, and why?","Does this help the hero or make everything worse?","What secret slips out before the next chapter?","Who here have they met before?","What does the next chapter's first panel show?"];
+const SKIES=[["#ff4f5e","#3a1c71"],["#2b2bd6","#0b0b2a"],["#ffb02e","#c2185b"],["#14b8a6","#0f2b46"],["#a855f7","#1e1036"],["#f97316","#2a0e0e"],["#38bdf8","#1b1f6b"]];
+const KEY="chapterCameo.v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+let st={series:JSON.parse(JSON.stringify(STARTER)),saved:[],reading:"Tower of God",chap:54,from:"any",cur:null};
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d&&d.series)st=Object.assign(st,d)}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let tt;
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1600)};
+const names=()=>Object.keys(st.series).filter(k=>st.series[k].length);
+
+function fillSelects(){
+const all=Object.keys(st.series);
+if(!all.includes(st.reading))st.reading=all[0]||"";
+$("reading").innerHTML=all.map(k=>`<option${k===st.reading?" selected":""}>${esc(k)}</option>`).join("");
+const others=names().filter(k=>k!==st.reading);
+if(st.from!=="any"&&!others.includes(st.from))st.from="any";
+$("from").innerHTML=`<option value="any">Any other series (random)</option>`+others.map(k=>`<option${k===st.from?" selected":""}>${esc(k)}</option>`).join("");
+$("chap").value=st.chap;
+}
+
+function scene(c){
+const [a,b]=c.sky;let s=c.seed||1;const r=()=>(s=s*16807%2147483647)/2147483647;
+let rays="";for(let i=0;i<46;i++){const ang=i/46*Math.PI*2+r()*.05,w=.012+r()*.02,R=700;rays+=`<path d="M200 260L${200+R*Math.cos(ang)} ${260+R*Math.sin(ang)}L${200+R*Math.cos(ang+w)} ${260+R*Math.sin(ang+w)}Z"/>`}
+let dots="";for(let i=0;i<40;i++)dots+=`<circle cx="${(r()*400).toFixed(1)}" cy="${(r()*300).toFixed(1)}" r="${(1+r()*2.5).toFixed(1)}"/>`;
+$("scene").innerHTML=`<defs><radialGradient id="g" cx="50%" cy="52%" r="70%"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><linearGradient id="f" x1="0" x2="1"><stop offset="0" stop-color="#0c0c10"/><stop offset="1" stop-color="#26262e"/></linearGradient></defs>
+<rect width="400" height="500" fill="url(#g)"/><g fill="#fff" opacity=".16">${rays}</g><g fill="#fff" opacity=".5">${dots}</g>
+<circle cx="200" cy="250" r="120" fill="#fff" opacity=".18"/>
+<ellipse cx="200" cy="470" rx="150" ry="22" fill="#000" opacity=".35"/>
+<g fill="url(#f)"><path d="M120 500C120 380 150 330 200 330S280 380 280 500Z"/><path d="M150 360L105 470 128 476 168 380Z"/><path d="M250 360L300 450 278 462 236 380Z"/><rect x="184" y="296" width="32" height="40" rx="10"/><circle cx="200" cy="262" r="46"/><path d="M152 254C150 208 250 200 250 250C236 228 168 226 152 254Z" fill="#000"/></g>
+<path d="M246 262A46 46 0 0 1 214 306" stroke="${a}" stroke-width="4" fill="none"/><path d="M276 410C278 440 280 470 280 500" stroke="${a}" stroke-width="4" fill="none"/>
+<g fill="#fff"><ellipse cx="185" cy="266" rx="7" ry="4"/><ellipse cx="215" cy="266" rx="7" ry="4"/></g>`;
+}
+
+function show(){
+const c=st.cur;
+if(!c){$("cap").textContent="";$("bub").textContent="";$("name").textContent="";$("prompt").textContent="Pick the series you're reading, then roll.";return}
+scene(c);
+$("cap").textContent=`Chapter ${c.chap}, last panel. Someone ${c.ent}.`;
+$("bub").textContent=c.line;
+$("name").innerHTML=`${esc(c.who)}<small>from ${esc(c.src)}</small>`;
+$("end").textContent=`End of chapter ${c.chap}`;
+$("prompt").textContent=promptText(c);
+}
+const promptText=c=>`At the end of ${c.reading} chapter ${c.chap}, ${c.who} from ${c.src} ${c.ent}. ${c.who} ${c.why}. ${c.ask}`;
+
+function roll(){
+const pool=st.from==="any"?names().filter(k=>k!==st.reading):[st.from];
+if(!pool.length){toast("Add another series with characters first");return}
+const src=pick(pool);
+st.cur={reading:st.reading,chap:st.chap,src,who:pick(st.series[src]),ent:pick(ENTRANCES),line:pick(LINES),why:pick(WHY),ask:pick(ASKS),sky:pick(SKIES),seed:1+Math.floor(Math.random()*2e9)};
+persist();show();
+const p=$("panel");p.classList.remove("pop");void p.offsetWidth;p.classList.add("pop");
+}
+
+function renderSaved(){
+$("saved").innerHTML=st.saved.length?st.saved.map((c,i)=>`<li><b>${esc(c.who)}</b><span class="meta">From ${esc(c.src)}, in ${esc(c.reading)} chapter ${esc(c.chap)}</span><span>${esc(promptText(c))}</span><div class="btns"><button data-show="${i}">Show</button><button data-copy="${i}">Copy</button><button data-del="${i}">Delete</button></div></li>`).join(""):`<li class="empty" style="border:0;padding:0">No saved cameos yet. Roll one you like and press Save.</li>`;
+}
+
+function renderLists(){
+$("lists").innerHTML=Object.keys(st.series).map(k=>`<details><summary>${esc(k)} (${st.series[k].length})</summary><textarea data-ser="${esc(k)}" aria-label="Characters in ${esc(k)}">${esc(st.series[k].join("\n"))}</textarea><div class="btns"><button data-rm="${esc(k)}">Remove series</button></div></details>`).join("");
+}
+const all=()=>{fillSelects();show();renderSaved();renderLists()};
+
+async function copy(t){try{await navigator.clipboard.writeText(t);toast("Prompt copied")}catch(e){toast("Couldn't copy. Select the text instead")}}
+
+$("roll").addEventListener("click",roll);
+$("reading").addEventListener("change",e=>{st.reading=e.target.value;fillSelects();persist()});
+$("from").addEventListener("change",e=>{st.from=e.target.value;persist()});
+$("chap").addEventListener("input",e=>{const n=parseInt(e.target.value,10);if(n>0){st.chap=n;persist()}});
+$("save").addEventListener("click",()=>{if(!st.cur)return toast("Roll a cameo first");if(st.saved.some(c=>c.seed===st.cur.seed))return toast("Already saved");st.saved.unshift({...st.cur});persist();renderSaved();toast("Saved")});
+$("copy").addEventListener("click",()=>st.cur?copy(promptText(st.cur)):toast("Roll a cameo first"));
+$("saved").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+if(d.show!==undefined){st.cur={...st.saved[+d.show]};persist();show();window.scrollTo({top:0,behavior:"smooth"})}
+if(d.copy!==undefined)copy(promptText(st.saved[+d.copy]));
+if(d.del!==undefined){st.saved.splice(+d.del,1);persist();renderSaved()}});
+$("lists").addEventListener("change",e=>{const k=e.target.dataset.ser;if(k===undefined)return;st.series[k]=e.target.value.split("\n").map(s=>s.trim()).filter(Boolean);persist();fillSelects();e.target.closest("details").querySelector("summary").textContent=`${k} (${st.series[k].length})`});
+$("lists").addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.rm;if(k===undefined)return;if(Object.keys(st.series).length<=2)return toast("Keep at least two series");delete st.series[k];persist();all();toast("Removed "+k)});
+$("addForm").addEventListener("submit",e=>{e.preventDefault();const t=$("newSeries").value.trim();const cs=$("newChars").value.split("\n").map(s=>s.trim()).filter(Boolean);
+if(!t||!cs.length)return toast("Add a title and at least one character");st.series[t]=cs;$("newSeries").value="";$("newChars").value="";persist();all();toast("Added "+t)});
+let armed=false;
+$("reset").addEventListener("click",e=>{if(!armed){armed=true;e.target.textContent="Press again to reset";setTimeout(()=>{armed=false;e.target.textContent="Reset to starter lists"},3000);return}
+armed=false;e.target.textContent="Reset to starter lists";st.series=JSON.parse(JSON.stringify(STARTER));persist();all();toast("Lists reset")});
+
+all();
+if(!st.cur)roll();
+}
+</script>
+</body>
+</html>
